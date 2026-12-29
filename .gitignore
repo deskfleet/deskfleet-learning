@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .deskfleet-learning/calls/
 .deskfleet-learning/draft.json
+.deskfleet-learning/brief.json
