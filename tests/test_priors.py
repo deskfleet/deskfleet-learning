@@ -97,6 +97,7 @@ class PriorsUnitTests(unittest.TestCase):
         self.assertFalse(brief["priors"][0]["stale"])
         # Active priors outside changedFiles are still audited for grounding and staleness.
         self.assertEqual(brief["ungroundedPriorIds"], ["unmatched-ungrounded-dateless"])
+        self.assertEqual(brief["missingCallIds"], ["call_gone", "call_missing"])
         self.assertEqual(brief["stalePriorsToReview"], ["unmatched-ungrounded-dateless"])
         self.assertEqual(brief["bots"][0]["alias"], "unknown")
         self.assertEqual(draft["candidates"][0]["fileScope"], [])
@@ -139,6 +140,7 @@ class PriorsCliTests(unittest.TestCase):
             self.assertEqual(brief["scopeMode"], "filtered")
             self.assertEqual(len(brief["priors"]), 2)
             self.assertEqual(brief["ungroundedPriorIds"], [])
+            self.assertEqual(brief["missingCallIds"], [])
             self.assertEqual(draft["excludedInfraJobs"], 0)
             self.assertEqual(len(draft["candidates"]), 2)
             self.assertEqual(draft["candidates"][0]["fileScope"], [])

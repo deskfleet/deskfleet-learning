@@ -172,12 +172,14 @@ def build(calls: list[dict], labels: dict, changed: list[str], repo: str | None,
                               "headSha": sha, "bot": alias, "lens": lens, "findingExcerpt": str(j.get("responseText") or "")[:400],
                               "status": "needs_verification" if k == "code_fail" else "review_note", "fileScope": [], "redFirstTestHint": None})
     now_dt = now or datetime.now(timezone.utc)
-    priors, stale, ungrounded = [], [], []
+    priors, stale, ungrounded, missing_cids = [], [], [], set()
     for p in labels.get("verifiedDefectPriors", []):
         if p.get("status") not in ACTIVE: continue
         stale_flag = is_stale(p, now_dt)
         if stale_flag: stale.append(p.get("id"))
-        grounded = [cid for cid in p["evidence"]["callIds"] if cid in known]
+        cids = p["evidence"]["callIds"]
+        grounded = [cid for cid in cids if cid in known]
+        missing_cids.update(cid for cid in cids if cid not in known)
         if not grounded: ungrounded.append(p.get("id"))
         if not path_match(_prior_scope(p), changed): continue
         item = copy.deepcopy(p)
@@ -188,7 +190,7 @@ def build(calls: list[dict], labels: dict, changed: list[str], repo: str | None,
     ts = now_dt.isoformat()
     brief = {"schema": "deskfleet.priors@0.5", "generatedAt": ts, "repo": repo,
              "scopeMode": "filtered" if changed else "all", "changedFiles": changed,
-             "priors": priors, "ungroundedPriorIds": ungrounded, "stalePriorsToReview": stale,
+             "priors": priors, "ungroundedPriorIds": ungrounded, "missingCallIds": sorted(missing_cids), "stalePriorsToReview": stale,
              "negativePriors": labels.get("negativePriors", []), "calls": index,
              "bots": [{"alias": a, "codePass": b["code_pass"], "codeFail": b["code_fail"], "infra": b["infra"]} for a, b in sorted(bots.items())]}
     return brief, {"schema": "deskfleet.label-draft@0.5", "generatedAt": ts, "excludedInfraJobs": infra, "candidates": cands}
@@ -218,7 +220,7 @@ def self_check() -> None:
     _chk(bool(validate_labels({"verifiedDefectPriors": [{"id": f"x{i}", "status": "advisory_prior", "fileScope": ["*"], "evidence": {"callIds": ["c"]}} for i in range(MAX_ACTIVE_PRIORS + 1)]})), "cap")
     b, d = build([call], lbl, [".github/ci.yml"], "org/repo", now=fixed_now)
     _chk([p["id"] for p in b["priors"]] == ["p1", "p2"] and b["priors"][0]["evidence"]["callIds"] == ["call_1", "call_missing"] and b["priors"][0]["groundedCallIds"] == ["call_1"], "grounding")
-    _chk(b["ungroundedPriorIds"] == ["p2"] and b["stalePriorsToReview"] == ["p2"] and b["scopeMode"] == "filtered", "audit/scope")
+    _chk(b["ungroundedPriorIds"] == ["p2"] and b["missingCallIds"] == ["call_missing", "call_old"] and b["stalePriorsToReview"] == ["p2"] and b["scopeMode"] == "filtered", "audit/scope")
     _chk(d["excludedInfraJobs"] == 1 and len(d["candidates"]) == 1 and d["candidates"][0]["bot"] == "rt_a" and d["candidates"][0]["fileScope"] == [], "fallback/draft")
     _, d2 = build([call], lbl, [".github/ci.yml"], "org/repo", include_pass_notes=True, now=fixed_now)
     _chk(len(d2["candidates"]) == 2 and d2["candidates"][1]["status"] == "review_note", "pass notes")
