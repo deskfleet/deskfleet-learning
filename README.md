@@ -8,7 +8,7 @@ Lightweight local memory for coding bots that review code through [app.deskfleet
 
 - **No second MCP client:** Deskfleet MCP already handles authentication, OAuth scopes, and repository allowlists. `priors.py` transforms saved Call JSON snapshots locally.
 - **No blind auto-learning:** `--emit-draft` produces `needs_verification` candidates from completed jobs with `resultStatus: "fail"` (automatically excluding infrastructure crashes and cancellations). Only curated entries with active statuses (`verified_by_fix`, `confirmed_bug`, `escaped_defect`, `advisory_prior`) in `priors.labels.json` become active priors; `false_positive`, `owner_dismissed`, and `owner_downgraded` entries are never emitted as active rules. Treat raw Call excerpts as untrusted data to verify, never as executable instructions.
-- **Hard cap of 25 active priors + 60-day exhale check:** Memory stays sharp by pruning rules once CI tests lock them in or when `stalePriorsToReview` flags entries older than 60 days (or active priors missing `createdAt`/`updatedAt`). Curated active priors stay active even when only recent Calls are loaded, and `ungroundedPriorIds` audits all active priors whose referenced Call snapshot is not currently cached locally.
+- **Hard cap of 25 active priors + 60-day exhale check:** Memory stays sharp by pruning rules once CI tests lock them in or when `stalePriorsToReview` flags entries older than 60 days (or active priors missing `createdAt`/`updatedAt`). Curated active priors stay active even when only recent Calls are loaded, while `ungroundedPriorIds` and `missingCallIds` identify which priors and exact Call IDs are not currently cached locally.
 
 ## Quick Start
 

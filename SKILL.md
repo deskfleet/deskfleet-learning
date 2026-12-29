@@ -18,7 +18,7 @@ mkdir -p .deskfleet-learning/calls
 printf '{"schema":"deskfleet.labels@0.5","verifiedDefectPriors":[],"negativePriors":[]}\n' > .deskfleet-learning/priors.labels.json
 ```
 
-Keep `.deskfleet-learning/calls/`, `.deskfleet-learning/draft.json`, and `.deskfleet-learning/brief.json` listed in `.gitignore` so raw Call transcripts are never committed. Commit `.deskfleet-learning/priors.labels.json` only when rules are sanitized for the repository audience. Keep snapshots referenced by active priors cached in `.deskfleet-learning/calls/` so `ungroundedPriorIds` stays empty.
+Keep `.deskfleet-learning/calls/`, `.deskfleet-learning/draft.json`, and `.deskfleet-learning/brief.json` listed in `.gitignore` so raw Call transcripts are never committed. Commit `.deskfleet-learning/priors.labels.json` only when rules are sanitized for the repository audience. On a fresh clone, if `missingCallIds` is non-empty, fetch each listed Call via `deskbot_get_call` into `.deskfleet-learning/calls/` so `ungroundedPriorIds` and `missingCallIds` stay empty.
 
 ## 1. Inhale (Before Coding or Opening a PR)
 
