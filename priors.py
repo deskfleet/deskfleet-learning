@@ -42,7 +42,7 @@ def parse_iso(raw: object) -> datetime | None:
         return None
 
 def path_match(scope: list[str], changed: list[str]) -> bool:
-    sc, ch = [x for x in scope if x], [x for x in changed if x]
+    sc, ch = [norm(x) for x in scope if norm(x)], [norm(x) for x in changed if norm(x)]
     if not sc: return False
     if "*" in sc or not ch: return True
     return any(c == s or c.startswith(s + "/") or s.startswith(c + "/") for s in sc for c in ch)
@@ -149,16 +149,17 @@ def _prior_scope(p: dict) -> list[str]:
 
 def build(calls: list[dict], labels: dict, changed: list[str], repo: str | None,
           include_pass_notes: bool = False, now: datetime | None = None) -> tuple[dict, dict]:
-    known, bots, index, cands, infra = {c["session"]["id"] for c in calls}, defaultdict(Counter), [], [], 0
+    known, bots, index, cands, infra = {_s(c["session"]["id"]) for c in calls}, defaultdict(Counter), [], [], 0
     for c in calls:
         s = c["session"]
+        sid = _s(s["id"])
         v = c.get("verdict") if isinstance(c.get("verdict"), dict) else {}
         rm = s.get("repository") if isinstance(s.get("repository"), dict) else {}
         fb = {k: p["reviewLens"] for p in (v.get("participants") if isinstance(v.get("participants"), list) else [])
               if isinstance(p, dict) and p.get("reviewLens") for k in (_s(p.get("runtimeAlias")), _s(p.get("runtimeId"))) if k}
         sha = str(s.get("headSha") or rm.get("headSha") or "")[:8]
         counts = v.get("counts") if isinstance(v.get("counts"), dict) else {}
-        index.append({"callId": s["id"], "pr": rm.get("pullRequestNumber"), "headSha": sha,
+        index.append({"callId": sid, "pr": rm.get("pullRequestNumber"), "headSha": sha,
                       "verdict": v.get("status"), "codeVerdict": v.get("codeVerdict"), "counts": {k: n for k, n in counts.items() if n}})
         for j in (c.get("jobs") if isinstance(c.get("jobs"), list) else []):
             if not isinstance(j, dict): continue
@@ -168,7 +169,7 @@ def build(calls: list[dict], labels: dict, changed: list[str], repo: str | None,
             if k == "infra": infra += 1
             elif k == "code_fail" or (include_pass_notes and k == "code_pass"):
                 lens = j.get("reviewLens") or fb.get(ra) or fb.get(ri)
-                cands.append({"repo": rm.get("repository") or repo, "pr": rm.get("pullRequestNumber"), "callId": s["id"],
+                cands.append({"repo": rm.get("repository") or repo, "pr": rm.get("pullRequestNumber"), "callId": sid,
                               "headSha": sha, "bot": alias, "lens": lens, "findingExcerpt": str(j.get("responseText") or "")[:400],
                               "status": "needs_verification" if k == "code_fail" else "review_note", "fileScope": [], "redFirstTestHint": None})
     now_dt = now or datetime.now(timezone.utc)
@@ -177,7 +178,7 @@ def build(calls: list[dict], labels: dict, changed: list[str], repo: str | None,
         if p.get("status") not in ACTIVE: continue
         stale_flag = is_stale(p, now_dt)
         if stale_flag: stale.append(p.get("id"))
-        cids = p["evidence"]["callIds"]
+        cids = [_s(cid) for cid in p["evidence"]["callIds"]]
         grounded = [cid for cid in cids if cid in known]
         missing_cids.update(cid for cid in cids if cid not in known)
         if not grounded: ungrounded.append(p.get("id"))
@@ -239,15 +240,47 @@ def write_text(path: str, text: str) -> None:
         except OSError: pass
         raise
 
-def _check_output_collisions(out: str | None, draft: str | None, inputs: list[str | None]) -> None:
-    in_real = {os.path.realpath(p): p for p in inputs if p}
-    out_real: dict[str, str] = {}
-    for flag, path in (("--out", out), ("--emit-draft", draft)):
-        if not path: continue
-        rp = os.path.realpath(path)
-        if rp in in_real: raise InputError(f"{flag} collides with input path {in_real[rp]!r}")
-        if rp in out_real: raise InputError(f"{flag} collides with {out_real[rp]} ({path!r})")
-        out_real[rp] = flag
+def _path_key(path: str) -> str:
+    rp = os.path.normcase(os.path.realpath(path))
+    return rp.lower() if sys.platform == "darwin" else rp
+
+def _same_target(a: str, b: str) -> bool:
+    if os.path.exists(a) and os.path.exists(b):
+        try:
+            if os.path.samefile(a, b): return True
+        except OSError:
+            pass
+    return _path_key(a) == _path_key(b)
+
+def _is_inside_dir(path: str, directory: str) -> bool:
+    dk = _path_key(directory)
+    pk = _path_key(path)
+    try:
+        if os.path.commonpath([pk, dk]) == dk: return True
+    except ValueError:
+        pass
+    if os.path.isdir(directory):
+        cur = os.path.abspath(path)
+        while True:
+            if os.path.exists(cur):
+                try:
+                    if os.path.samefile(cur, directory): return True
+                except OSError:
+                    pass
+            nxt = os.path.dirname(cur)
+            if nxt == cur: break
+            cur = nxt
+    return False
+
+def _check_output_collisions(out: str | None, draft: str | None, inputs: list[str | None], calls_dir: str | None = None) -> None:
+    outs = [(flag, path) for flag, path in (("--out", out), ("--emit-draft", draft)) if path]
+    for flag, path in outs:
+        for inp in inputs:
+            if inp and _same_target(path, inp): raise InputError(f"{flag} collides with input path {inp!r}")
+        if calls_dir and _is_inside_dir(path, calls_dir):
+            raise InputError(f"{flag} collides with --calls-dir {calls_dir!r}")
+    if len(outs) == 2 and _same_target(outs[0][1], outs[1][1]):
+        raise InputError(f"{outs[1][0]} collides with {outs[0][0]} ({outs[1][1]!r})")
 
 def main() -> int:
     for s in (sys.stdout, sys.stderr):
@@ -260,10 +293,10 @@ def main() -> int:
     if a.self_check: self_check(); return 0
     if not (a.calls_dir or a.calls_file): ap.error("pass --calls-dir, --calls-file, or --self-check")
     try:
-        _check_output_collisions(a.out, a.emit_draft, [a.labels, a.calls_file])
+        _check_output_collisions(a.out, a.emit_draft, [a.labels, a.calls_file], a.calls_dir)
         raw_changed = [seg for arg in a.changed_files for seg in arg.split(",") if seg.strip()]
         changed = [norm(x) for x in raw_changed if norm(x)]
-        if raw_changed and not changed: raise InputError("--changed-files contained no valid repo-relative paths")
+        if a.changed_files and not changed: raise InputError("--changed-files contained no valid repo-relative paths")
         labels: object = {}
         if a.labels:
             if not os.path.isfile(a.labels): raise InputError(f"--labels not found: {a.labels}")

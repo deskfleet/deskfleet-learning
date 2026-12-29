@@ -21,9 +21,9 @@ class PriorsUnitTests(unittest.TestCase):
         self.assertEqual(priors.norm("../escape.ts"), "")
         self.assertEqual(priors.norm("."), "")
         self.assertEqual(priors.norm("*"), "*")
-        # Directory prefixes match descendants without matching sibling prefixes.
+        # Directory prefixes match descendants without matching sibling prefixes (even unnormalized).
         self.assertTrue(priors.path_match(["services"], ["services/calls.ts"]))
-        self.assertTrue(priors.path_match(["services"], ["services/sub/calls.ts"]))
+        self.assertTrue(priors.path_match(["services/"], ["./services/sub/calls.ts"]))
         self.assertFalse(priors.path_match(["services"], ["services2/calls.ts"]))
         # Root filenames do not false-match nested paths with the same basename.
         self.assertFalse(priors.path_match(["index.ts"], ["packages/ui/index.ts"]))
@@ -159,6 +159,30 @@ class PriorsCliTests(unittest.TestCase):
             res3 = self._run("--calls-file", SAMPLE_CALL, "--changed-files", ".")
             self.assertEqual(res3.returncode, 2)
             self.assertIn("no valid", res3.stderr)
+
+            res4 = self._run("--calls-file", SAMPLE_CALL, "--changed-files", "")
+            self.assertEqual(res4.returncode, 2)
+            self.assertIn("no valid", res4.stderr)
+
+            calls_dir = Path(td) / "calls"
+            calls_dir.mkdir()
+            call_copy = calls_dir / "keep.json"
+            call_copy.write_text(Path(SAMPLE_CALL).read_text(encoding="utf-8"), encoding="utf-8")
+            res5 = self._run("--calls-dir", str(calls_dir), "--out", str(call_copy))
+            self.assertEqual(res5.returncode, 2)
+            self.assertIn("collides", res5.stderr)
+            res6 = self._run("--calls-dir", str(calls_dir), "--emit-draft", str(calls_dir / "draft.json"))
+            self.assertEqual(res6.returncode, 2)
+            self.assertIn("collides", res6.stderr)
+
+            # Case-insensitive filesystem alias check (e.g. macOS/Windows).
+            upper_lbl = Path(td) / "Labels.json"
+            upper_lbl.write_text(Path(SAMPLE_LABELS).read_text(encoding="utf-8"), encoding="utf-8")
+            lower_lbl = Path(td) / "labels.json"
+            if lower_lbl.exists() and os.path.samefile(upper_lbl, lower_lbl):
+                res7 = self._run("--calls-file", SAMPLE_CALL, "--labels", str(upper_lbl), "--out", str(lower_lbl))
+                self.assertEqual(res7.returncode, 2)
+                self.assertIn("collides", res7.stderr)
 
 
 if __name__ == "__main__":
