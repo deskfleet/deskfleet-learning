@@ -1,0 +1,50 @@
+{
+  "call": {
+    "session": {
+      "id": "call_11111111111111111111111111111111",
+      "createdAt": "2026-12-29T00:00:00Z",
+      "headSha": "abcdef1234567890abcdef1234567890abcdef12",
+      "repository": {
+        "repository": "owner/repository",
+        "pullRequestNumber": 42,
+        "headSha": "abcdef1234567890abcdef1234567890abcdef12"
+      }
+    },
+    "verdict": {
+      "status": "fail",
+      "codeVerdict": "fail",
+      "counts": {
+        "total": 2,
+        "completed": 2,
+        "pass": 1,
+        "fail": 1
+      },
+      "participants": [
+        {
+          "runtimeAlias": "Reviewer A",
+          "reviewLens": { "altitude": "macro", "filters": ["state-cron"] }
+        },
+        {
+          "runtimeAlias": "Reviewer B",
+          "reviewLens": { "altitude": "wide", "filters": ["contract-compat"] }
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "runtimeAlias": "Reviewer A",
+        "status": "completed",
+        "resultStatus": "fail",
+        "reviewLens": { "altitude": "macro", "filters": ["state-cron"] },
+        "responseText": "FAIL: services/calls.ts atomic guard compares nullable column with = ? instead of IS ?."
+      },
+      {
+        "runtimeAlias": "Reviewer B",
+        "status": "completed",
+        "resultStatus": "pass",
+        "reviewLens": { "altitude": "wide", "filters": ["contract-compat"] },
+        "responseText": "PASS; non-blocking note: check sibling reset handlers in app/page.tsx."
+      }
+    ]
+  }
+}

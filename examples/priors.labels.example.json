@@ -1,0 +1,42 @@
+{
+  "schema": "deskfleet.labels@0.5",
+  "verifiedDefectPriors": [
+    {
+      "id": "example-null-safe-sql-guard",
+      "status": "verified_by_fix",
+      "createdAt": "2026-12-29T00:00:00Z",
+      "updatedAt": "2026-12-29T00:00:00Z",
+      "fileScope": [
+        "services/calls.ts"
+      ],
+      "rule": "Use SQLite `IS ?` instead of `= ?` when atomic WHERE clauses compare nullable columns.",
+      "redFirstTestHint": "Add a unit test exercising the atomic UPDATE/INSERT path with NULL column values.",
+      "evidence": {
+        "callIds": [
+          "call_11111111111111111111111111111111"
+        ]
+      }
+    },
+    {
+      "id": "example-sibling-state-reset",
+      "status": "advisory_prior",
+      "createdAt": "2026-12-29T00:00:00Z",
+      "updatedAt": "2026-12-29T00:00:00Z",
+      "fileScope": [
+        "app/page.tsx"
+      ],
+      "rule": "When adding a sibling draft state field, audit every error/reset handler that clears the original field.",
+      "evidence": {
+        "callIds": [
+          "call_11111111111111111111111111111111"
+        ]
+      }
+    }
+  ],
+  "negativePriors": [
+    {
+      "id": "example-known-container-flake",
+      "note": "Ignore known sandbox-only cleanup warnings unrelated to repository code."
+    }
+  ]
+}
